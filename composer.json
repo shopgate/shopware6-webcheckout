@@ -19,6 +19,9 @@
         "rbdwllr/reallysimplejwt": "^5.0.0",
         "jakeasmith/http_build_url": "^1.0.1"
     },
+    "require-dev": {
+        "phpunit/phpunit": "^11.5"
+    },
     "extra": {
         "shopware-plugin-class": "Shopgate\\WebcheckoutSW6\\SgateWebcheckoutSW6",
         "plugin-icon": "src/Resources/public/shopgate_logo.png",
@@ -53,11 +56,17 @@
         ],
         "fix": [
             "@code-style-fix"
-        ]
+        ],
+        "test": "phpunit"
     },
     "autoload": {
         "psr-4": {
             "Shopgate\\WebcheckoutSW6\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Shopgate\\WebcheckoutSW6\\Tests\\": "tests/"
         }
     },
     "config": {

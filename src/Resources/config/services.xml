@@ -41,6 +41,7 @@
         </service>
         <service id="Shopgate\WebcheckoutSW6\Services\TokenManager">
             <argument key="$tokens" type="service" id="Shopgate\WebcheckoutSW6\Token\TokenBuilder"/>
+            <argument key="$store" type="service" id="Shopgate\WebcheckoutSW6\Token\LoginTokenStore"/>
             <argument key="$secret" type="string">%kernel.secret%</argument>
         </service>
         <service id="Shopgate\WebcheckoutSW6\Storefront\Page\GenericPageLoader" public="true">
@@ -61,5 +62,7 @@
             <tag name="shopware.rule.definition"/>
         </service>
         <service id="Shopgate\WebcheckoutSW6\Token\TokenBuilder"/>
+        <service id="Shopgate\WebcheckoutSW6\Token\LoginTokenStore"/>
+        <service id="Shopgate\WebcheckoutSW6\Services\RedirectValidator"/>
     </services>
 </container>

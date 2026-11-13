@@ -1,7 +1,9 @@
 # Unreleased
 
-- CI: run Newman/Postman tests against Shopware 6.7.9.0 (GitLab matrix)
-- added new storefront API endpoints to resolve product and category entities by SEO URL.
+- hardened the login token handling
+- app menu redirects only to sales channel domains by default
+- new setting `Additional allowed redirect hosts` for app menu redirects to domains outside the shop
+- fixed an error on the first app login of a customer without a stored session
 
 # 3.4.0
 - added API routes that allow fetching products by their canonical SEO URL
