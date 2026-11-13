@@ -1,5 +1,6 @@
 # Unreleased
 
+# 3.5.0
 - hardened the login token handling
 - app menu redirects only to sales channel domains by default
 - new setting `Additional allowed redirect hosts` for app menu redirects to domains outside the shop
