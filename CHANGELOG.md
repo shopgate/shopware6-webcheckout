@@ -1,3 +1,10 @@
+# Unreleased
+
+- hardened the login token handling
+- app menu redirects only to sales channel domains by default
+- new setting `Additional allowed redirect hosts` for app menu redirects to domains outside the shop
+- fixed an error on the first app login of a customer without a stored session
+
 # 2.3.1
 
 - fixed ReferenceError: TokenSyncEvent is not defined (removed registration of non-existent event)

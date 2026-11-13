@@ -2,10 +2,15 @@
 
 namespace Shopgate\WebcheckoutSW6;
 
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception;
+use Shopgate\WebcheckoutSW6\Entity\OrderDefinition;
 use Shopgate\WebcheckoutSW6\System\Db\Installers\RuleConditionInstaller;
 use Shopgate\WebcheckoutSW6\System\Db\Installers\RuleInstaller;
+use Shopgate\WebcheckoutSW6\Token\LoginTokenStore;
 use Shopware\Core\Framework\Plugin;
 use Shopware\Core\Framework\Plugin\Context\InstallContext;
+use Shopware\Core\Framework\Plugin\Context\UninstallContext;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 
 if (file_exists(dirname(__DIR__) . '/vendor/autoload.php')) {
@@ -26,6 +31,27 @@ class SgateWebcheckoutSW6 extends Plugin
         (new RuleConditionInstaller($this->container))->install();
 
         parent::install($installContext);
+    }
+
+    /**
+     * Shopware removes our migration entries before calling this method when user
+     * data is not kept, so a re-installation creates the tables again.
+     *
+     * @throws Exception
+     */
+    public function uninstall(UninstallContext $uninstallContext): void
+    {
+        parent::uninstall($uninstallContext);
+
+        if ($uninstallContext->keepUserData()) {
+            return;
+        }
+
+        /** @var Connection $connection */
+        $connection = $this
+            ->container
+            ->get(Connection::class)
+            ->executeStatement('DROP TABLE IF EXISTS `' . LoginTokenStore::TABLE . '`');
     }
 
     /**

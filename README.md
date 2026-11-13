@@ -110,6 +110,10 @@ Make sure you adhere to these minimum requirements when creating the secret key:
 
 - Currently, we do not support enabling `Settings  Login / Registration > Clear and delete cart on log out` setting. If
   you must keep it enabled, you could create a separate Sales Channel for the Shopgate App to use.
+- After signing in through the App (`/sgwebcheckout/login`), the `redirectTo` parameter only accepts storefront route
+  names (e.g. `frontend.account.home.page`), relative paths and absolute URLs on the sales channel's own domains. If
+  links in the App point to another domain of yours, add its host to the plugin setting `Additional allowed redirect
+  hosts`. Everything else is redirected to the checkout confirm page.
 
 ## Development
 
@@ -156,6 +160,16 @@ body.is-ctl-register.is-act-accountregisterpage.is-sg-app {
 #### Special:
 * `.is-sg-codebase-v1` - references the older Swift/Java App base, we know it by seeing Codebase:<11 in the Agent Header
 * `.is-sg-codebase-v2` - references the newer React Native App base, we know it by seeing Codebase: 11+ in the Agent Header (e.g. `libshopgate/25.0 (Jagdwelt 24 11.0.2 Codebase:11.0.2)`)
+
+### Tests
+
+PHPUnit tests live in `tests/Unit`. The tests in `tests/Integration` need a MySQL database that is not a shop database,
+e.g. `SGATE_TEST_DATABASE_URL=mysql://root:root@127.0.0.1:3306/sgate_test`, and are skipped otherwise.
+
+```shell
+composer install
+vendor/bin/phpunit
+```
 
 ### Session extending
 

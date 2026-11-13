@@ -7,6 +7,7 @@ use Psr\Log\LoggerInterface;
 use ReallySimpleJWT\Exception\BuildException;
 use ReallySimpleJWT\Exception\EncodeException;
 use Shopgate\WebcheckoutSW6\Services\CustomerManager;
+use Shopgate\WebcheckoutSW6\Services\RedirectValidator;
 use Shopgate\WebcheckoutSW6\Services\TokenManager;
 use Shopgate\WebcheckoutSW6\Storefront\Page\GenericPageLoader;
 use Shopware\Core\Framework\Validation\DataBag\RequestDataBag;
@@ -17,15 +18,19 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Annotation\Route;
+use Symfony\Component\Routing\Exception\ExceptionInterface as RoutingException;
 
 #[Route(defaults: ['_routeScope' => ['storefront']])]
 class SGWebcheckoutController extends StorefrontController
 {
+    private const DEFAULT_REDIRECT_ROUTE = 'frontend.checkout.confirm.page';
+
     public function __construct(
         private readonly GenericPageLoader $genericPageLoader,
         private readonly CustomerManager $customerManager,
         private readonly LoggerInterface $logger,
-        private readonly TokenManager $tokenManager
+        private readonly TokenManager $tokenManager,
+        private readonly RedirectValidator $redirectValidator
     ) {
     }
 
@@ -85,13 +90,24 @@ class SGWebcheckoutController extends StorefrontController
      */
     public function login(Request $request, SalesChannelContext $context, RequestDataBag $dataBag): Response
     {
-        $jwt = $request->query->get('token', '');
-        if (!$this->tokenManager->validateToken($jwt)) {
-            $this->log(Level::Warning, $request, 'Token expired or invalid');
-            $page = $this->genericPageLoader->load($request, $context);
-            return $this->renderStorefront('@SgateWebcheckoutSW6/sgwebcheckout/page/spinner.html.twig', [
-                'page' => $page
-            ]);
+        $loginToken = $this->tokenManager->consumeToken(
+            (string) $request->query->get('token', ''),
+            $context->getSalesChannelId()
+        );
+        if ($loginToken === null) {
+            $this->log(Level::Warning, $request, 'Token expired, invalid or already used');
+
+            return $this->renderSpinner($request, $context);
+        }
+
+        $customer = null;
+        if ($loginToken->customerId !== null) {
+            $customer = $this->customerManager->findLoginCustomer($loginToken->customerId, $context);
+            if ($customer === null) {
+                $this->log(Level::Warning, $request, 'Customer of token cannot sign in: ' . $loginToken->customerId);
+
+                return $this->renderSpinner($request, $context);
+            }
         }
 
         // case where a customer is logged in through a session cookie (inApp browser)
@@ -100,17 +116,14 @@ class SGWebcheckoutController extends StorefrontController
             $this->customerManager->unsetStorefrontCustomerSession($context);
         }
 
-        // load customerId from encrypted token
-        $customerId = $this->tokenManager->getCustomerId($jwt);
-        if ($customerId) {
-            $this->customerManager->loginCustomerById($customerId, $context);
+        if ($customer !== null) {
+            $this->customerManager->loginCustomer($customer, $context);
         } else {
             $this->log(Level::Info, $request, 'Signing in as guest token');
-            $token = $this->tokenManager->getContextToken($jwt);
-            $this->customerManager->loginByContextToken($token, $request, $context);
+            $this->customerManager->loginByContextToken($loginToken->contextToken, $request, $context);
         }
 
-        return $this->getRedirect($request, $dataBag->all());
+        return $this->getRedirect($request, $context, $dataBag->all());
     }
 
     #[Route(path: '/store-api/sgwebcheckout/login/token', name: 'store-api.sgwebcheckout.login.token', defaults: [
@@ -130,9 +143,8 @@ class SGWebcheckoutController extends StorefrontController
     {
         $customerId = $context->getCustomer()?->getId();
         $this->log(Level::Info, $request, 'Token for customerId: ' . $customerId);
-        return new JsonResponse(
-            $this->tokenManager->createToken($context->getToken(), $request->getHost(), $customerId)
-        );
+
+        return new JsonResponse($this->tokenManager->createToken($context, $request->getHost()));
     }
 
     private function log(Level $code, Request $request, string $message): void
@@ -140,18 +152,42 @@ class SGWebcheckoutController extends StorefrontController
         $this->logger->log($code->value, $request->attributes->get('_route'), ['additionalData' => $message]);
     }
 
-    /**
-     * Handles redirect with fallback
-     */
-    private function getRedirect(Request $request, array $parameters = []): RedirectResponse
+    private function renderSpinner(Request $request, SalesChannelContext $context): Response
     {
-        $redirectPage = $request->query->get('redirectTo', 'frontend.checkout.confirm.page');
+        $page = $this->genericPageLoader->load($request, $context);
+
+        return $this->renderStorefront('@SgateWebcheckoutSW6/sgwebcheckout/page/spinner.html.twig', [
+            'page' => $page
+        ]);
+    }
+
+    /**
+     * Handles redirect with fallback. Only pages of this shop are allowed: storefront
+     * route names, relative paths and absolute URLs on the shop's own hosts.
+     */
+    private function getRedirect(Request $request, SalesChannelContext $context, array $parameters = []): RedirectResponse
+    {
+        $redirectTo = (string) $request->query->get('redirectTo', self::DEFAULT_REDIRECT_ROUTE);
         $isCheckout = $request->get('sgcloud_checkout', '0');
         $params = array_merge(['sgcloud_checkout' => $isCheckout], $parameters);
-        $query = http_build_query($params);
 
-        return !str_contains($redirectPage, 'http')
-            ? $this->redirectToRoute($redirectPage, $params)
-            : $this->redirect(http_build_url($redirectPage, ['query' => $query], HTTP_URL_JOIN_QUERY));
+        $url = $this->redirectValidator->getAllowedUrl($redirectTo, $request, $context);
+        if ($url !== null) {
+            return $this->redirect(http_build_url($url, ['query' => http_build_query($params)], HTTP_URL_JOIN_QUERY));
+        }
+
+        if ($redirectTo !== self::DEFAULT_REDIRECT_ROUTE && !$this->redirectValidator->isAllowedRoute($redirectTo)) {
+            $this->log(Level::Warning, $request, 'Redirect not allowed, using fallback: ' . $redirectTo);
+            $redirectTo = self::DEFAULT_REDIRECT_ROUTE;
+        }
+
+        try {
+            return $this->redirectToRoute($redirectTo, $params);
+        } catch (RoutingException) {
+            // e.g. a route that needs parameters we do not have
+            $this->log(Level::Warning, $request, 'Redirect route cannot be generated, using fallback: ' . $redirectTo);
+
+            return $this->redirectToRoute(self::DEFAULT_REDIRECT_ROUTE, $params);
+        }
     }
 }

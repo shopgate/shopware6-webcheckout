@@ -14,5 +14,13 @@
                 Fehler im CSS können die Theme Styles negativ beeinflussen. Das Theme muss nach jeder Änderung neu kompiliert werden.
             </helpText>
         </input-field>
+        <input-field type="textarea">
+            <name>redirectAllowedHosts</name>
+            <label>Additional allowed redirect hosts</label>
+            <label lang="de-DE">Zusätzlich erlaubte Hosts für Weiterleitungen</label>
+            <placeholder>www.example.com</placeholder>
+            <helpText>After signing in through the App, customers are only redirected to the shop's own domains. List further hosts here (one per line or comma separated), e.g. if account links in the App point to another domain of yours.</helpText>
+            <helpText lang="de-DE">Nach der Anmeldung über die App werden Kunden nur auf die eigenen Domains des Shops weitergeleitet. Hier können weitere Hosts eingetragen werden (einer pro Zeile oder kommagetrennt), z. B. wenn Konto-Links in der App auf eine andere eigene Domain zeigen.</helpText>
+        </input-field>
     </card>
 </config>
