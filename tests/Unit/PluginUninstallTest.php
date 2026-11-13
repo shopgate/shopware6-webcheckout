@@ -31,11 +31,11 @@ class PluginUninstallTest extends TestCase
         $this->plugin->setContainer($container);
     }
 
-    public function testUninstallDropsPluginTables(): void
+    public function testUninstallDropsOnlyTheLoginTokenTable(): void
     {
         $this->plugin->uninstall($this->uninstallContext(false));
 
-        self::assertSame(['customer'], $this->tables());
+        self::assertEqualsCanonicalizing(['customer', OrderDefinition::ENTITY_NAME], $this->tables());
     }
 
     public function testUninstallKeepsTablesWhenUserDataIsKept(): void

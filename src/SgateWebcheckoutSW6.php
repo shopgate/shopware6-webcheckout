@@ -4,7 +4,6 @@ namespace Shopgate\WebcheckoutSW6;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception;
-use Shopgate\WebcheckoutSW6\Entity\OrderDefinition;
 use Shopgate\WebcheckoutSW6\System\Db\Installers\RuleConditionInstaller;
 use Shopgate\WebcheckoutSW6\System\Db\Installers\RuleInstaller;
 use Shopgate\WebcheckoutSW6\Token\LoginTokenStore;
